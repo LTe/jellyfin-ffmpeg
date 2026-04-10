@@ -1,0 +1,151 @@
+Index: FFmpeg/tests/fate/hlsenc.mak
+===================================================================
+--- FFmpeg.orig/tests/fate/hlsenc.mak
++++ FFmpeg/tests/fate/hlsenc.mak
+@@ -111,4 +111,117 @@ fate-hls-fmp4_ac3: CMD = probeaudiostream $(TARGET_PATH)/tests/data/now_ac3.mp4
+ 
+ FATE_SAMPLES_FFMPEG += $(FATE_HLSENC-yes)
+ FATE_SAMPLES_FFMPEG_FFPROBE += $(FATE_HLSENC_PROBE-yes)
+-fate-hlsenc: $(FATE_HLSENC-yes) $(FATE_HLSENC_PROBE-yes)
++
++tests/data/streamcopy_seek_video.mkv: TAG = GEN
++tests/data/streamcopy_seek_video.mkv: ffmpeg$(PROGSSUF)$(EXESUF) | tests/data
++	$(M)$(TARGET_EXEC) $(TARGET_PATH)/$< -nostdin \
++	-f lavfi -i "testsrc2=size=128x72:rate=24:d=30" \
++	-c:v mpeg2video -g 1 -qscale 5 -an \
++	-y $(TARGET_PATH)/$@ 2>/dev/null
++
++tests/data/streamcopy_seek_audio.mka: TAG = GEN
++tests/data/streamcopy_seek_audio.mka: ffmpeg$(PROGSSUF)$(EXESUF) | tests/data
++	$(M)$(TARGET_EXEC) $(TARGET_PATH)/$< -nostdin \
++	-f lavfi -i "sine=frequency=440:d=30" -c:a mp2fixed \
++	-y $(TARGET_PATH)/$@ 2>/dev/null
++
++tests/data/streamcopy_seek_nocopyts_seg0.mp4: TAG = GEN
++tests/data/streamcopy_seek_nocopyts_seg0.mp4: ffmpeg$(PROGSSUF)$(EXESUF) tests/data/streamcopy_seek_video.mkv tests/data/streamcopy_seek_audio.mka | tests/data
++	$(M)$(TARGET_EXEC) $(TARGET_PATH)/$< -nostdin \
++	-ss 10 -noaccurate_seek -i $(TARGET_PATH)/tests/data/streamcopy_seek_video.mkv \
++	-ss 10 -noaccurate_seek -i $(TARGET_PATH)/tests/data/streamcopy_seek_audio.mka \
++	-ss 10 -output_ts_offset 10 \
++	-map 0:v -map 1:a -c:v mpeg4 -g 1 -qscale 5 -c:a copy \
++	-f hls -hls_time 3 -hls_segment_type fmp4 \
++	-hls_fmp4_init_filename streamcopy_seek_nocopyts_init.mp4 -start_number 0 \
++	-hls_segment_filename $(TARGET_PATH)/tests/data/streamcopy_seek_nocopyts_%d.mp4 \
++	-hls_list_size 0 \
++	-y $(TARGET_PATH)/tests/data/streamcopy_seek_nocopyts.m3u8 2>/dev/null
++	$(M)cat $(TARGET_PATH)/tests/data/streamcopy_seek_nocopyts_init.mp4 \
++	    $(TARGET_PATH)/tests/data/streamcopy_seek_nocopyts_0.mp4 \
++	    > $(TARGET_PATH)/$@
++
++tests/data/streamcopy_seek_plain_seg0.mp4: TAG = GEN
++tests/data/streamcopy_seek_plain_seg0.mp4: ffmpeg$(PROGSSUF)$(EXESUF) tests/data/streamcopy_seek_video.mkv tests/data/streamcopy_seek_audio.mka | tests/data
++	$(M)$(TARGET_EXEC) $(TARGET_PATH)/$< -nostdin \
++	-ss 10 -noaccurate_seek -i $(TARGET_PATH)/tests/data/streamcopy_seek_video.mkv \
++	-ss 10 -noaccurate_seek -i $(TARGET_PATH)/tests/data/streamcopy_seek_audio.mka \
++	-ss 10 \
++	-map 0:v -map 1:a -c:v mpeg4 -g 1 -qscale 5 -c:a copy \
++	-f hls -hls_time 3 -hls_segment_type fmp4 \
++	-hls_fmp4_init_filename streamcopy_seek_plain_init.mp4 -start_number 0 \
++	-hls_segment_filename $(TARGET_PATH)/tests/data/streamcopy_seek_plain_%d.mp4 \
++	-hls_list_size 0 \
++	-y $(TARGET_PATH)/tests/data/streamcopy_seek_plain.m3u8 2>/dev/null
++	$(M)cat $(TARGET_PATH)/tests/data/streamcopy_seek_plain_init.mp4 \
++	    $(TARGET_PATH)/tests/data/streamcopy_seek_plain_0.mp4 \
++	    > $(TARGET_PATH)/$@
++
++tests/data/streamcopy_seek_partial_seg0.mp4: TAG = GEN
++tests/data/streamcopy_seek_partial_seg0.mp4: ffmpeg$(PROGSSUF)$(EXESUF) tests/data/streamcopy_seek_video.mkv tests/data/streamcopy_seek_audio.mka | tests/data
++	$(M)$(TARGET_EXEC) $(TARGET_PATH)/$< -nostdin \
++	-ss 10 -noaccurate_seek -i $(TARGET_PATH)/tests/data/streamcopy_seek_video.mkv \
++	-ss 10 -noaccurate_seek -i $(TARGET_PATH)/tests/data/streamcopy_seek_audio.mka \
++	-ss 10 -output_ts_offset 5 \
++	-map 0:v -map 1:a -c:v mpeg4 -g 1 -qscale 5 -c:a copy \
++	-f hls -hls_time 3 -hls_segment_type fmp4 \
++	-hls_fmp4_init_filename streamcopy_seek_partial_init.mp4 -start_number 0 \
++	-hls_segment_filename $(TARGET_PATH)/tests/data/streamcopy_seek_partial_%d.mp4 \
++	-hls_list_size 0 \
++	-y $(TARGET_PATH)/tests/data/streamcopy_seek_partial.m3u8 2>/dev/null
++	$(M)cat $(TARGET_PATH)/tests/data/streamcopy_seek_partial_init.mp4 \
++	    $(TARGET_PATH)/tests/data/streamcopy_seek_partial_0.mp4 \
++	    > $(TARGET_PATH)/$@
++
++FATE_STREAMCOPY_SEEK_PREREQS = TESTSRC2_FILTER SINE_FILTER LAVFI_INDEV MPEG2VIDEO_ENCODER MPEG4_ENCODER MP2FIXED_ENCODER MP2_DECODER HLS_MUXER MOV_MUXER MATROSKA_MUXER FILE_PROTOCOL
++
++FATE_FFMPEG-$(call ALLYES, $(FATE_STREAMCOPY_SEEK_PREREQS)) += fate-streamcopy-extaudio-nocopyts
++fate-streamcopy-extaudio-nocopyts: tests/data/streamcopy_seek_nocopyts_seg0.mp4
++fate-streamcopy-extaudio-nocopyts: CMD = run ffprobe$(PROGSSUF)$(EXESUF) -bitexact -v error -count_packets -show_entries stream=codec_type,nb_read_packets -of csv=p=0 $(TARGET_PATH)/tests/data/streamcopy_seek_nocopyts_seg0.mp4
++
++FATE_FFMPEG-$(call ALLYES, $(FATE_STREAMCOPY_SEEK_PREREQS)) += fate-streamcopy-extaudio-plain
++fate-streamcopy-extaudio-plain: tests/data/streamcopy_seek_plain_seg0.mp4
++fate-streamcopy-extaudio-plain: CMD = run ffprobe$(PROGSSUF)$(EXESUF) -bitexact -v error -count_packets -show_entries stream=codec_type,nb_read_packets -of csv=p=0 $(TARGET_PATH)/tests/data/streamcopy_seek_plain_seg0.mp4
++
++FATE_FFMPEG-$(call ALLYES, $(FATE_STREAMCOPY_SEEK_PREREQS)) += fate-streamcopy-extaudio-partial-offset
++fate-streamcopy-extaudio-partial-offset: tests/data/streamcopy_seek_partial_seg0.mp4
++fate-streamcopy-extaudio-partial-offset: CMD = run ffprobe$(PROGSSUF)$(EXESUF) -bitexact -v error -count_packets -show_entries stream=codec_type,nb_read_packets -of csv=p=0 $(TARGET_PATH)/tests/data/streamcopy_seek_partial_seg0.mp4
++
++tests/data/streamcopy_seek_long_video.mkv: TAG = GEN
++tests/data/streamcopy_seek_long_video.mkv: ffmpeg$(PROGSSUF)$(EXESUF) | tests/data
++	$(M)$(TARGET_EXEC) $(TARGET_PATH)/$< -nostdin \
++	-f lavfi -i "testsrc2=size=128x72:rate=24:d=120" \
++	-c:v mpeg2video -g 1 -qscale 5 -an \
++	-y $(TARGET_PATH)/$@ 2>/dev/null
++
++tests/data/streamcopy_seek_long_audio.mka: TAG = GEN
++tests/data/streamcopy_seek_long_audio.mka: ffmpeg$(PROGSSUF)$(EXESUF) | tests/data
++	$(M)$(TARGET_EXEC) $(TARGET_PATH)/$< -nostdin \
++	-f lavfi -i "sine=frequency=440:d=120" -c:a mp2fixed \
++	-y $(TARGET_PATH)/$@ 2>/dev/null
++
++tests/data/streamcopy_seek_copyts_seg0.mp4: TAG = GEN
++tests/data/streamcopy_seek_copyts_seg0.mp4: ffmpeg$(PROGSSUF)$(EXESUF) tests/data/streamcopy_seek_long_video.mkv tests/data/streamcopy_seek_long_audio.mka | tests/data
++	$(M)$(TARGET_EXEC) $(TARGET_PATH)/$< -nostdin \
++	-ss 60 -noaccurate_seek -i $(TARGET_PATH)/tests/data/streamcopy_seek_long_video.mkv \
++	-ss 60 -noaccurate_seek -i $(TARGET_PATH)/tests/data/streamcopy_seek_long_audio.mka \
++	-ss 60 -output_ts_offset 60 \
++	-map 0:v -map 1:a -c:v libx264 -preset ultrafast -crf 28 -g 1 -c:a copy \
++	-copyts -avoid_negative_ts disabled \
++	-f hls -hls_time 3 -hls_segment_type fmp4 \
++	-hls_fmp4_init_filename streamcopy_seek_copyts_init.mp4 -start_number 0 \
++	-hls_segment_filename $(TARGET_PATH)/tests/data/streamcopy_seek_copyts_%d.mp4 \
++	-hls_list_size 0 \
++	-y $(TARGET_PATH)/tests/data/streamcopy_seek_copyts.m3u8 2>/dev/null
++	$(M)cat $(TARGET_PATH)/tests/data/streamcopy_seek_copyts_init.mp4 \
++	    $(TARGET_PATH)/tests/data/streamcopy_seek_copyts_0.mp4 \
++	    > $(TARGET_PATH)/$@
++
++FATE_STREAMCOPY_SEEK_COPYTS_PREREQS = TESTSRC2_FILTER SINE_FILTER LAVFI_INDEV MPEG2VIDEO_ENCODER LIBX264_ENCODER MP2FIXED_ENCODER MP2_DECODER HLS_MUXER MOV_MUXER MATROSKA_MUXER FILE_PROTOCOL
++
++FATE_FFMPEG-$(call ALLYES, $(FATE_STREAMCOPY_SEEK_COPYTS_PREREQS)) += fate-streamcopy-extaudio-copyts
++fate-streamcopy-extaudio-copyts: tests/data/streamcopy_seek_copyts_seg0.mp4
++fate-streamcopy-extaudio-copyts: CMD = run ffprobe$(PROGSSUF)$(EXESUF) -bitexact -v error -count_packets -show_entries stream=codec_type,nb_read_packets -of csv=p=0 $(TARGET_PATH)/tests/data/streamcopy_seek_copyts_seg0.mp4
++
++FATE_FFMPEG += $(FATE_FFMPEG-yes)
++fate-hlsenc: $(FATE_HLSENC-yes) $(FATE_HLSENC_PROBE-yes) $(FATE_FFMPEG-yes)
+Index: FFmpeg/tests/ref/fate/streamcopy-extaudio-copyts
+===================================================================
+--- /dev/null
++++ FFmpeg/tests/ref/fate/streamcopy-extaudio-copyts
+@@ -0,0 +1,2 @@
++video,72
++audio,115
+Index: FFmpeg/tests/ref/fate/streamcopy-extaudio-nocopyts
+===================================================================
+--- /dev/null
++++ FFmpeg/tests/ref/fate/streamcopy-extaudio-nocopyts
+@@ -0,0 +1,2 @@
++video,72
++audio,115
+Index: FFmpeg/tests/ref/fate/streamcopy-extaudio-partial-offset
+===================================================================
+--- /dev/null
++++ FFmpeg/tests/ref/fate/streamcopy-extaudio-partial-offset
+@@ -0,0 +1,2 @@
++video,72
++audio,115
+Index: FFmpeg/tests/ref/fate/streamcopy-extaudio-plain
+===================================================================
+--- /dev/null
++++ FFmpeg/tests/ref/fate/streamcopy-extaudio-plain
+@@ -0,0 +1,2 @@
++video,72
++audio,115
